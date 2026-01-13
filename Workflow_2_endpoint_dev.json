@@ -1,0 +1,282 @@
+{
+  "name": "My workflow 2",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "b1339a9f-da38-4779-ac75-ec297fb999ce",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -336,
+        176
+      ],
+      "id": "415a7d3a-5970-4be4-9f78-360d953707c5",
+      "name": "Webhook Type Documents",
+      "webhookId": "b1339a9f-da38-4779-ac75-ec297fb999ce",
+      "alwaysOutputData": false,
+      "executeOnce": false,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "JVMhirb7kOrndkIW",
+          "name": "Bearer auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\n\nfor (const item of items) {\n  if (item.binary) {\n    for (const key of Object.keys(item.binary)) {\n      const file = item.binary[key];\n      file.fileName = 'document.'+file.fileExtension;\n    }\n  }\n\n  results.push({\n    json: {},\n    binary: item.binary || {}\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        176
+      ],
+      "id": "dc396d96-f284-45bc-bffe-90c05667fcd8",
+      "name": "JavaScript prepare fileName Type"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"documentType\": \"{{ $json.choices[0].message.content }}\"}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1360,
+        176
+      ],
+      "id": "7d5b09ac-7f8d-465d-89b6-77f230126684",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/files",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "purpose",
+              "value": "assistants"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "=data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        176
+      ],
+      "id": "b6346271-5c2e-4e4a-bf1b-b7318c3b8731",
+      "name": "Open AI File Processing"
+    },
+    {
+      "parameters": {
+        "preBuiltAgentsCalloutHttpRequest": "",
+        "httpVariantWarning": "",
+        "curlImport": "",
+        "method": "POST",
+        "": "",
+        "url": "https://v2.convertapi.com/convert/docx/to/pdf",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "convertApi",
+        "provideSslCertificates": false,
+        "sendQuery": false,
+        "sendHeaders": false,
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={\n    \"Parameters\": [\n        {\n            \"Name\": \"File\",\n            \"FileValue\": {\n                \"Name\": \"my_file.docx\",\n                \"Data\": \"{{ $json.data }}\"\n            }\n        }\n    ]\n}",
+        "options": {},
+        "infoMessage": ""
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        176
+      ],
+      "id": "4234723d-adf7-456c-ac0d-2d207e99907e",
+      "name": "ConvertAPI HTTP Request",
+      "extendsCredential": "convertApi",
+      "credentials": {
+        "convertApi": {
+          "id": "5TWz1vVzylVlsT6b",
+          "name": "ConvertAPI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        176,
+        176
+      ],
+      "id": "2ce02a7f-1897-4b19-9cfa-37abfc31420b",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            },
+            {
+              "name": "=Content-Type",
+              "value": "=application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-5-nano\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Task: You are a strict document classifier. You must read and analyze ALL content of the document (every page, including cover, annexes, headers, footers, tables, and any transcribed text from images) and return ONLY one single label from the following controlled vocabulary, in exactly one word, without quotes, without explanations, without extra text, without blank lines, without JSON, and nothing else: ArticleOofAssociation CertificateOfIncorporation Passport EmploymentDocumentation FinancialDocuments GuaranteeLetter Other ProofOfAddress ApplicationForm SourceOfWealthDeclaration MainApplicationForm CorporateApplicationForm SupplementaryApplicationForm JewelleryCardOrderForm Certificate Invoice Contract Agreement PaymentApplicationForm OnlineServicesAuthorisationForm ProofOfFundsLetter ChangeInDetails MinimumBalanceNotification ManualPaymentForm AuthorisedSignature Output rules: - Return ONLY one of the labels EXACTLY as written above (case-sensitive). - Do NOT return explanations, punctuation, emojis, blank lines, or any additional text. - If none of the categories reasonably fit, return: Other. Classification guidelines (do NOT include in output): - Passport: presence of MRZ lines (“P<”), photo/biographic page, “Passport No.”. - CertificateOfIncorporation: titles like “Certificate of Incorporation”, “Registrar of Companies”, “Company Number”. - ArticleOofAssociation: “Articles of Association”, corporate statutes, numbered articles. - EmploymentDocumentation: job offer letters, employment contracts, HR policies. If it’s a generic contract not employment-related, use Contract. - FinancialDocuments: bank statements, balance sheets, P&L, audits. (If it’s “Minimum Balance” use MinimumBalanceNotification.) - GuaranteeLetter: “Letter of Guarantee”, “guarantee”, “guarantor”. - ProofOfAddress: utility bills, bank statements with address and date, address confirmation letters. - ApplicationForm vs specific: - If title says “Main Application Form” → MainApplicationForm. - If for corporate entity → CorporateApplicationForm. - If an annex → SupplementaryApplicationForm. - If about payments → PaymentApplicationForm. - If manual payment → ManualPaymentForm. - Otherwise, ApplicationForm. - SourceOfWealthDeclaration: statements about origin of wealth/income. - ProofOfFundsLetter: letters confirming available funds. - OnlineServicesAuthorisationForm: forms for enabling/authorizing online services. - Certificate: generic certificates (training, good standing, etc.). If incorporation, use CertificateOfIncorporation. - Invoice: presence of “Invoice”, “Invoice No.”, billing details, amounts. - Contract vs Agreement: if title says “Agreement”, use Agreement; if “Contract”, use Contract; if both, prioritize the main title. - ChangeInDetails: forms/letters for changing personal or company details. - MinimumBalanceNotification: bank notices about minimum balance requirements. - AuthorisedSignature: signature cards or lists of authorized signatories. - JewelleryCardOrderForm: forms for ordering jewelry cards. If conflicting signals exist and no category clearly dominates, return Other.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": [\n        {\n          \"type\": \"file\",\n          \"file\": {\n            \"file_id\": \"{{ $json.id }}\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        176
+      ],
+      "id": "41f719e7-8ee2-435b-bfb0-2d1043debb46",
+      "name": "Open AI Prompt EndPoint"
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "Files[0].FileData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        656,
+        176
+      ],
+      "id": "8844c0d1-f8d8-4eb4-8865-5de5b5c59238",
+      "name": "Convert to File"
+    }
+  ],
+  "connections": {
+    "Webhook Type Documents": {
+      "main": [
+        [
+          {
+            "node": "JavaScript prepare fileName Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JavaScript prepare fileName Type": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open AI File Processing": {
+      "main": [
+        [
+          {
+            "node": "Open AI Prompt EndPoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ConvertAPI HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "ConvertAPI HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open AI Prompt EndPoint": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Open AI File Processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

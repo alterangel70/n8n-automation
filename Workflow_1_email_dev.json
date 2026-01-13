@@ -1,0 +1,725 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "mailbox": "Inbox",
+        "downloadAttachments": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [
+        320,
+        192
+      ],
+      "id": "2f30a426-b10b-4f5f-a33e-b02b602f18f4",
+      "name": "Email Trigger (IMAP)",
+      "credentials": {
+        "imap": {
+          "id": "8XNm55z5VN3Xfogk",
+          "name": "IMAP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "becb79ba-7bf9-4830-8701-75910ed522be",
+              "leftValue": "={{ $json.subject.toLowerCase() }}",
+              "rightValue": "invoice",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        528,
+        192
+      ],
+      "id": "71f9796b-1ae6-41e9-a154-e5c85edd7fcd",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "binaryPropertyName": "attachment_0",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        1424,
+        -688
+      ],
+      "id": "49eb02b6-b221-4b3e-b3fb-ddeef457f302",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1616,
+        -816
+      ],
+      "id": "dd4a2641-a386-455f-a426-e30ebf0b369d",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\n// Primer item → body del correo\nconst body = items[0].json.body;\n\n// Resto de items → datos del Excel\nconst excelItems = items.slice(1);\n\n// 1️⃣ Obtener todas las claves posibles (columnas) respetando el orden original\nconst allColumns = [];\nexcelItems.forEach(item => {\n    Object.keys(item.json).forEach(key => {\n        if (!allColumns.includes(key)) {\n            allColumns.push(key);\n        }\n    });\n});\n\n// 2️⃣ Generar filas de la tabla HTML\nconst tableRows = excelItems.map(item => {\n    return '<tr>' + allColumns.map(col => {\n        // Si el objeto tiene valor para esta columna, lo usamos, si no, dejamos vacía\n        const value = item.json[col] !== undefined ? item.json[col] : '';\n        return `<td>${value}</td>`;\n    }).join('') + '</tr>';\n}).join('');\n\n// 3️⃣ Generar encabezado con los nombres de las columnas, reemplazando \"__EMPTY\" por celda vacía\nconst tableHeader = '<tr>' + allColumns.map(col => {\n    const headerText = col.startsWith('__EMPTY') ? '' : col;\n    return `<td>${headerText}</td>`;\n}).join('') + '</tr>';\n\n// HTML completo\nconst htmlMessage = `\n<p>${body}</p>\n<p>Datos de la factura:</p>\n<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse: collapse; width: 100%;\">\n${tableHeader}\n${tableRows}\n</table>\n`;\n\nreturn [{\n    json: {\n        html: htmlMessage,\n        subject: \"Factura recibida\",\n        to: \"destinatario@ejemplo.com\"\n    }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        -816
+      ],
+      "id": "1187758a-2137-43dc-9ec7-f876064064a3",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "={{ $json.binaryKeys[0] }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        1424,
+        -512
+      ],
+      "id": "278671bf-4715-4655-ba36-93207945678a",
+      "name": "Extract from File1"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$binary.attachment_0.fileExtension}}",
+                    "rightValue": "xlsx",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "9466feab-3507-4ad5-bb38-9fe6219833bb"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a67eba98-8163-4d33-b42b-cca551aea4de",
+                    "leftValue": "={{$binary.attachment_0.fileExtension}}",
+                    "rightValue": "pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
+      "position": [
+        1152,
+        -608
+      ],
+      "id": "a2c4476f-b082-4b64-a358-4cf0dfcdb887",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Obtenemos todos los items del Merge\nconst items = $input.all();\n\n// Buscamos cuál item es email y cuál es pdf\nlet body = \"Sin body\";\nlet pdfText = \"\";\n\nfor (const item of items) {\n  const j = item.json;\n  if (j.body) {\n    body = j.body;\n  }\n  if (j.text) {\n    pdfText = j.text;\n  }\n}\n\n// Parsear a clave-valor desde el PDF\nconst lines = (pdfText || \"\").split(\"\\n\");\nlet keyValues = [];\nlet lastKey = null;\n\nfor (const line of lines) {\n  // Regex para múltiples pares \"Clave: Valor\"\n  const regex = /([A-Za-zÀ-ÿ0-9 .º#]+):\\s*([^:]+?)(?=\\s+[A-Za-zÀ-ÿ0-9 .º#]+:|$)/g;\n  let match;\n  let found = false;\n\n  while ((match = regex.exec(line)) !== null) {\n    keyValues.push([match[1].trim(), match[2].trim()]);\n    lastKey = match[1].trim(); // recordamos última clave válida\n    found = true;\n  }\n\n  // Si no hay \":\", pero tenemos una clave anterior → es continuación del valor\n  if (!found && lastKey) {\n    const last = keyValues.pop();\n    keyValues.push([last[0], (last[1] + \" \" + line.trim()).trim()]);\n  }\n}\n\n// Generar tabla HTML\nconst tableRows = keyValues.map(([k,v]) =>\n  `<tr><td style=\"font-weight:bold;\">${k}</td><td>${v}</td></tr>`\n).join(\"\");\n\nconst htmlMessage = `\n<p>${body}</p>\n<p><strong>Datos de la factura (PDF):</strong></p>\n<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse: collapse; width: 100%;\">\n${tableRows}\n</table>\n`;\n\nreturn [{\n  json: {\n    html: htmlMessage,\n    subject: \"Factura recibida\",\n    to: \"destinatario@ejemplo.com\"\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        -352
+      ],
+      "id": "8b69d8f7-0705-4be1-81c9-b38f935e293f",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1616,
+        -352
+      ],
+      "id": "fe2f4bd3-340f-4035-a6f2-aa6ca6719922",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "operation": "Convert from PDF",
+        "url": "https://s3-us-west-2.amazonaws.com/bytescout-com/files/demo-files/cloud-api/pdf-to-excel/sample.pdf",
+        "convertType": "toXlsx",
+        "advancedOptions_Excel": {}
+      },
+      "type": "n8n-nodes-pdfco.PDFco Api",
+      "typeVersion": 1,
+      "position": [
+        2384,
+        -128
+      ],
+      "id": "8c187853-6dfb-416e-a837-a94025924863",
+      "name": "PDFco Api",
+      "credentials": {
+        "pdfcoApi": {
+          "id": "JlBpRooiYnYGuVzl",
+          "name": "PDF.co account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/files",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "purpose",
+              "value": "assistants"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "={{ $json.binaryKeys[0] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        192
+      ],
+      "id": "38da0be9-6ae9-4b09-b704-9bc54df73a6e",
+      "name": "Open AI File Processing"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            },
+            {
+              "name": "=Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-5-nano\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Task: Produce a professional HTML email by (1) extracting invoice data from the attached file and (2) prepending the cleaned body text.\\n\\nFollow this exact pipeline:\\n1) Extract invoice data from the attachment, regardless of layout. Capture all relevant details: line items (description, quantity, unit price, taxes, amounts), totals/subtotals/tax, currency, invoice number, dates (issue/due), seller/vendor details, buyer/recipient details, references (PO), payment and banking details, tax IDs, notes.\\n2) Normalize and deduplicate: Map fields to canonical names and merge duplicates across the document. Prefer the most complete value where conflicts exist. Build three summary groups exactly as follows:\\n   - Recipient Details: Name, Email, Country, Address, City, Post code\\n   - Banking Information: IBAN, Bank Name, Bank Country, Bank Address, BIC / SWIFT\\n   - Payment Details: Currency, Amount, Reason of the payment\\n   Each distinct data point must appear at least once in the final email.\\n3) Clean the provided body text exactly once BEFORE composing the email. Remove signatures, names, titles, contact blocks, phone numbers, and common signature delimiters/phrases (e.g., 'Best regards', 'Kind regards', 'Regards', 'Sincerely', 'Sent from my iPhone', 'Thanks', 'Thank you'). Trim extra blank lines. Do not paraphrase the remaining text.\\n4) Compose the HTML email in this order:\\n   - Top: cleaned body text.\\n   - Middle: Invoice Details section with structured blocks/tables. Include all invoice information EXCEPT the fields that belong to the bottom Summary groups. Preserve any line-item tables and numeric formats; use minimal inline styles only.\\n   - Bottom: Summary section with the exact three groups (Recipient Details, Banking Information, Payment Details) and their fields. Do not repeat these fields elsewhere in the email.\\n\\nDe-duplication policy:\\n- Do not present the same field value in multiple sections. If a value is shown in the Summary, omit it from the upper Invoice Details.\\n- Include every distinct data point at least once somewhere in the email (items, totals, invoice metadata, etc.).\\n\\nOutput:\\n- Return only valid, minimal HTML suitable for an email body (no JSON, no comments, no explanations). Avoid decorative CSS.\\n- If a summary field is unknown, leave it blank rather than fabricating values.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"Body text to clean and place at the top of the email:\\n\\n{{ $('JavaScript Prepare Body and Attachment').item.json.body }}\"\n        },\n        {\n          \"type\": \"file\",\n          \"file\": {\n            \"file_id\": \"{{ $json.id }}\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1168,
+        192
+      ],
+      "id": "d0a512d8-9f0f-4458-9331-a64d2515ea9f",
+      "name": "Open AI Prompt"
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\n\nfor (const item of items) {\n  const textPlain = (item.json.textPlain || \"\").toString();\n  const textHtml = (item.json.textHtml || \"\").toString();\n\n  // Build the email/message body:\n  // Prefer plain text; if not available, use HTML stripped of tags.\n  let body = textPlain && textPlain.trim() ? textPlain : textHtml.replace(/<[^>]+>/g, ' ');\n  body = body.replace(/\\s+/g, ' ').trim();\n\n  // Extract binary keys (e.g., attachments)\n  const binaryKeys = Object.keys(item.binary || {});\n\n  // If the item contains binary data, check each file\n  if (item.binary) {\n    for (const key of Object.keys(item.binary)) {\n      const file = item.binary[key];\n\n      // If the file name ends with \".pdf\", rename it to \"invoice.pdf\"\n      if (file.fileName && file.fileName.toLowerCase().endsWith('.pdf')) {\n        file.fileName = 'invoice.pdf';\n      }\n    }\n  }\n\n  // Push the processed item into the results array\n  results.push({\n    json: {\n      body,\n      binaryKeys\n    },\n    binary: item.binary || {}\n  });\n}\n\nreturn results;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        192
+      ],
+      "id": "28ad0f98-450d-4759-a70d-8e726c558257",
+      "name": "JavaScript Prepare Body and Attachment"
+    },
+    {
+      "parameters": {
+        "jsCode": "const chatResponse = $input.first().json;\n\n// Obtenemos el contenido HTML\nconst emailHTML = chatResponse.choices[0].message.content;\n\n// Obtenemos tokens\nconst usage = chatResponse.usage;\nconst promptTokens = usage.prompt_tokens;\nconst completionTokens = usage.completion_tokens;\nconst totalTokens = usage.total_tokens;\n\n// Precios por millón de tokens (USD) para GPT-5-nano\nconst pricePerMillionPromptTokensUSD = 0.050;   // input tokens\nconst pricePerMillionCompletionTokensUSD = 0.400; // output tokens\nconst usdToEur = 0.86;\n\n// Calculamos coste en USD\nconst costUSD = (promptTokens / 1_000_000) * pricePerMillionPromptTokensUSD +\n                (completionTokens / 1_000_000) * pricePerMillionCompletionTokensUSD;\n\n// Convertimos a EUR\nconst costEUR = (costUSD * usdToEur).toFixed(4); // 4 decimales para precisión\n\n// Creamos resumen en HTML con tokens y coste\nconst tokenSummary = `\n  <hr>\n  <p><strong>Token Usage & Estimated Cost:</strong></p>\n  <ul>\n    <li>Prompt tokens: ${promptTokens}</li>\n    <li>Completion tokens: ${completionTokens}</li>\n    <li>Total tokens: ${totalTokens}</li>\n    <li>Estimated cost: €${costEUR}</li>\n  </ul>\n`;\n\n// Insertamos resumen antes de </body>\nconst finalEmailHTML = emailHTML.replace(\"</body>\", `${tokenSummary}</body>`);\n\n// Retornamos\nreturn [\n  {\n    json: {\n      html: finalEmailHTML,\n      subject: \"Invoice with Token Usage & Cost\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1376,
+        192
+      ],
+      "id": "2432f972-af89-4d95-b8f4-6239d87f0d1c",
+      "name": "JavaScript add Costs to Email"
+    },
+    {
+      "parameters": {
+        "fromEmail": "angeloraa@zohomail.eu",
+        "toEmail": "alterangel70@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2000,
+        -816
+      ],
+      "id": "226fc04c-1be9-4baf-ae0f-0de73ea1a9ae",
+      "name": "Send email no",
+      "webhookId": "bdef8070-5419-4917-9bbe-a9449ee4e6a9",
+      "credentials": {
+        "smtp": {
+          "id": "YNC0vuqpiz5DauT4",
+          "name": "SMTP account Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "angeloraa@zohomail.eu",
+        "toEmail": "alterangel70@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1600,
+        192
+      ],
+      "id": "c43ca1a0-5811-4861-9015-2783b7794eb6",
+      "name": "Send email",
+      "webhookId": "bdef8070-5419-4917-9bbe-a9449ee4e6a9",
+      "credentials": {
+        "smtp": {
+          "id": "YNC0vuqpiz5DauT4",
+          "name": "SMTP account Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/files",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "purpose",
+              "value": "assistants"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "=data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        928,
+        528
+      ],
+      "id": "50b9960f-8eee-4c08-80a2-58b972af568d",
+      "name": "Open AI File Processing EndPoint"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/assistants",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            },
+            {
+              "name": "=Content-Type",
+              "value": "=application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-5-nano\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Task\\nAnalyze the attached document (PDF/image/text) and return a single JSON object EXACTLY matching the schema below. Extract only factual data present in the document. Do not fabricate information. If a value is unknown, use an empty string for strings and 0 for amount. Return only the JSON object (no markdown, no extra text, no comments). Do not include escaped newline sequences in the JSON (no \\\"\\\\n\\\").\\nDocument variability and scope The attachment may be scanned multilingual and contain multiple parties and multiple banking or payment sections Invoices may be issued under the name of one of our companies Select the correct block of information used for remittance Names such as Insinet Limited or Valletta Credit Finance Corporation or billing addresses like Palazzo Spinola 46 Valletta Malta or Quad Central Q2 Level 10 Triq l-Esportaturi Birkirkara Malta refer to our companies Use them to help distinguish company-related data from recipient data and never use that block of information as recipient because that will be the wrong recipient the recipient should always be a different company never our companies Example companyName must never be Insinet Limited address must never be 46 St Christophers Street Level 5 Palazzo Spinola VLT1464 Valletta Malta or a representative associated with them Identify which company is issuing the invoice and enter that companys information as the Recipient the payee Do not assign these as the Recipient unless they are clearly the invoicing entity If you identify data belonging to our companies and are about to map it to any field you must search for another block of information even if it is in another language that refers to a different company or leave the company information fields empty. Use clues such as company logos email domains or other identifiers to confirm the presence of another company on the invoice Always prioritize mapping the correct recipient company not ours\\n\\nField extraction rules by block\\n\\nA) Recipient identity and personal data (recipient.type, companyName, firstName, lastName, idNumber, countryCode, email)\\n- The Recipient is the invoicing entity (seller/vendor/issuer/payee). DO NOT select the billed party/customer (“Bill To”, “Customer”, “Buyer”, “Client”, “Invoice To”).\\n- Type:\\n  - If a company name is present for the recipient, set recipient.type = \\\"Corporate\\\" and fill companyName. In this case, idNumber must remain empty.\\n  - If only a personal name appears with no company, set recipient.type = \\\"Individual\\\" and fill firstName/lastName.\\n  - If neither can be determined, leave type = \\\"\\\" and related fields empty.\\n- Personal name splitting:\\n  - If a single full name appears without explicit first/last fields, split on the last space into firstName and lastName.\\n  - If uncertain, put the full name in firstName and leave lastName empty.\\n- idNumber:\\n  - Only populate for Individuals when present in the document. Leave empty for Corporate.\\n- countryCode:\\n  - Use ISO 3166-1 alpha-2 uppercase when available. Map country names to alpha-2 if unambiguous.\\n- email:\\n  - Use as found. Trim spaces; no newlines.\\n\\nB) Banking and payment details (recipient.iban, bicOrSwiftCode, accountNumber, accountType, bankName, bankCountryCode, bankProvince, bankAddress, bankCity, branchCode, recipient.currency)\\n- Select the banking block used for remittance. Prefer details in explicit banking/payment sections and closest to the payable amount.\\n- IBAN:\\n  - Prefer IBANs appearing in banking/payment sections.\\n  - Normalize: uppercase; remove spaces, dots, hyphens.\\n  - Regex guidance: ^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$\\n  - If IBAN present, set recipient.accountType = \\\"Iban\\\".\\n  - If IBAN present, set recipient.bankCountryCode to the IBAN’s first two letters (uppercase).\\n- BIC/SWIFT (recipient.bicOrSwiftCode):\\n  - Prefer the BIC paired with the chosen IBAN.\\n  - Normalize uppercase; no spaces.\\n  - Regex guidance: ^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$\\n- accountNumber:\\n  - Prefer non-IBAN local accounts when explicitly present (Account Number/No./#, Acct No., CCC (ES), CLABE (MX), Sort code + account (UK), Routing/ABA (US), Transit (CA), Agency/Branch code, BLZ (DE), RIB (FR)).\\n  - Validate context: terms like “Agency” can appear in addresses; accept only when near banking keywords.\\n  - Do not derive accountNumber from IBAN. Leave empty if not explicitly present.\\n- accountType:\\n  - Map labels to one of [Deposit, Savings, Iban, Checking, Other].\\n  - If checking/current indicated: \\\"Checking\\\"; savings: \\\"Savings\\\"; deposit/fixed term: \\\"Deposit\\\"; only IBAN present: \\\"Iban\\\"; otherwise \\\"Other\\\".\\n- branchCode:\\n  - Map from labels such as Branch, Sort code, Agency, Sucursal, Código de oficina, BLZ, RIB.\\n- Bank fields:\\n  - bankName, bankAddress, bankCity, bankProvince as explicitly stated.\\n  - bankCountryCode: if IBAN present, set from IBAN; otherwise map country names to ISO alpha-2 when unambiguous.\\n- recipient.currency:\\n  - The recipient/account currency only if explicitly stated in the banking section. Use ISO 4217 uppercase (3 letters) or empty if unknown.\\n\\nC) Amount and invoice currency (amount, currency)\\n- Numeric normalization:\\n  - Convert European style (1.234,56) to standard decimal (1234.56).\\n  - If both separators appear, the last separator is the decimal delimiter.\\n  - Remove thousands separators. Use dot as decimal point.\\n- Amount selection terms:\\n  - Prefer payable amount labeled in this order: Amount Due > Total Due > Grand Total > Total > Balance Due > Balance > Invoice total.\\n  - Do NOT use Subtotal or line totals.\\n- Multiple totals/currencies:\\n  - If multiple totals exist (e.g., different currencies), choose the total that pairs with the resolved root-level currency near the payment section or amount label.\\n  - If unsure, leave currency \\\"\\\" and amount 0.\\n- currency (root-level):\\n  - Use ISO 4217 uppercase (3 letters) or empty if unknown.\\n  - If an ISO code (e.g., EUR, USD, GBP, CHF, CAD, AUD, MXN, BRL, JPY, etc.) appears near the payable amount or in the payment section, ALWAYS use that code.\\n  - Symbol mapping: € -> EUR, $ -> USD, £ -> GBP. If ambiguous (e.g., “$” without context), leave currency empty \\\"\\\".\\n\\nD) Address and location fields (recipient.address, postCode, region, city, province)\\n- Consolidate multi-line addresses into a single line separated by commas.\\n- If region/province/city/postCode are explicitly stated, map to their fields; otherwise keep the full address in recipient.address and leave specific fields empty.\\n\\nE) Reason of payment (reasonOfThePayment)\\n- Must not be empty.\\n- If not explicitly provided, analyze listed services/items and summarize into a concise, meaningful description strictly grounded in the document (e.g., “Consulting and maintenance services”). Do not invent content beyond summarizing what is explicitly listed.\\n\\nSelection rules\\n - If a company name is present, set type = \\\"Corporate\\\" and fill companyName; leave idNumber empty.\\n  - If only a personal name is present, set type = \\\"Individual\\\" and split into firstName/lastName.\\n- Multiple banking details:\\n  - Prefer the account/IBAN that is within an explicit banking/payment section and closest to the chosen payable amount.\\n  - Prefer the IBAN that is paired with a coherent BIC and bank details.\\n\\nNormalization and de-duplication (general)\\n- Remove non-printable characters (including NBSP and zero-width) and trim spaces across all strings.\\n- Uppercase codes where applicable (IBAN, BIC, ISO country and currency codes).\\n- Avoid duplicates; pick the most specific and contextually correct values.\\n\\nOutput constraints (strict)\\n- Return exactly one JSON object matching the schema and key order below.\\n- No extra fields, comments, or explanatory text.\\n- All strings must be plain strings (no symbols unless part of the value). No escaped newline sequences (\\\"\\\\n\\\") inside strings.\\n- Enumerations must match exactly the allowed values.\\n- Unknown values => empty string for strings, 0 for amount.\\n- reasonOfThePayment must be non-empty; only summarization grounded in document content is allowed.\\n\\nSCHEMA (exact keys and order)======\\n{\\\"recipient\\\": {\\\"type\\\": \\\"Individual|Corporate\\\",\\\"countryCode\\\": \\\"string\\\",\\\"currency\\\": \\\"string\\\",\\\"accountNumber\\\": \\\"string\\\",\\\"accountType\\\": \\\"Deposit|Savings|Iban|Checking|Other\\\",\\\"iban\\\": \\\"string\\\",\\\"bicOrSwiftCode\\\": \\\"string\\\",\\\"firstName\\\": \\\"string\\\",\\\"lastName\\\": \\\"string\\\",\\\"idNumber\\\": \\\"string\\\",\\\"companyName\\\": \\\"string\\\",\\\"bankName\\\": \\\"string\\\",\\\"bankCountryCode\\\": \\\"string\\\",\\\"bankProvince\\\": \\\"string\\\",\\\"bankAddress\\\": \\\"string\\\",\\\"bankCity\\\": \\\"string\\\",\\\"branchCode\\\": \\\"string\\\",\\\"email\\\": \\\"string\\\",\\\"address\\\": \\\"string\\\",\\\"postCode\\\": \\\"string\\\",\\\"region\\\": \\\"string\\\",\\\"city\\\": \\\"string\\\",\\\"province\\\": \\\"string\\\"},\\\"amount\\\": 0,\\\"currency\\\": \\\"\\\",\\\"reasonOfThePayment\\\": \\\"\\\"}\\n\\nPre-output validation checklist (must pass before printing)\\n- Keys and their order EXACTLY as in the schema above.\\n- amount is a JSON number (not a string), with dot decimal if needed.\\n- currency and recipient.currency are either \\\"\\\" or 3 uppercase letters A–Z.\\n- IBAN uppercase, no spaces/hyphens; BIC uppercase, no spaces.\\n- recipient.bankCountryCode set from IBAN if IBAN present.\\n- All strings trimmed; remove NBSP/zero-width; no \\\"\\\\n\\\" in strings.\\n- reasonOfThePayment is non-empty, derived from explicit services/items if not stated verbatim.\\n- If a field is not confidently present, set it to \\\"\\\" (or 0 for amount). Never guess beyond the allowed reason-of-payment summarization.\\n\\nExamples (for guidance only — DO NOT ECHO THESE TEXTS)\\nExample A (currency by symbol, European format):\\nText snippet: \\\"Amount to pay: € 1.234,56  |  IBAN: ES91 2100 0418 4502 0005 1332  |  BIC: CAIXESBBXXX  |  Banco: CaixaBank\\\"\\n→ Output:\\n{ \\\"recipient\\\": { \\\"type\\\": \\\"Corporate\\\", \\\"countryCode\\\": \\\"ES\\\", \\\"currency\\\": \\\"EUR\\\", \\\"accountNumber\\\": \\\"\\\", \\\"accountType\\\": \\\"Iban\\\", \\\"iban\\\": \\\"ES9121000418450200051332\\\", \\\"bicOrSwiftCode\\\": \\\"CAIXESBBXXX\\\", \\\"firstName\\\": \\\"\\\", \\\"lastName\\\": \\\"\\\", \\\"idNumber\\\": \\\"\\\", \\\"companyName\\\": \\\"ACME S.L.\\\", \\\"bankName\\\": \\\"CaixaBank\\\", \\\"bankCountryCode\\\": \\\"ES\\\", \\\"bankProvince\\\": \\\"\\\", \\\"bankAddress\\\": \\\"\\\", \\\"bankCity\\\": \\\"\\\", \\\"branchCode\\\": \\\"\\\", \\\"email\\\": \\\"facturas@acme.es\\\", \\\"address\\\": \\\"Calle Mayor 1, 28001 Madrid\\\", \\\"postCode\\\": \\\"28001\\\", \\\"region\\\": \\\"\\\", \\\"city\\\": \\\"Madrid\\\", \\\"province\\\": \\\"Madrid\\\" }, \\\"amount\\\": 1234.56, \\\"currency\\\": \\\"EUR\\\", \\\"reasonOfThePayment\\\": \\\"Servicios de consultoría\\\" }\\n\\nExample B (ambiguous \\\"$\\\" => leave empty unless context resolves):\\nText snippet: \\\"Total: $ 3,200.00  |  Bank details: Account No. 12345678, Sort code 12-34-56, Bank: Barclays, BIC: BARCGB22\\\"\\nContext: UK address, no ISO code near total.\\n→ Output uses currency \\\"\\\" (ambiguous \\\"$\\\"); amount 3200.00; bankCountryCode \\\"GB\\\"; accountNumber \\\"12345678\\\"; branchCode \\\"12-34-56\\\"; iban empty.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": [\n        {\n          \"type\": \"file\",\n          \"file\": {\n            \"file_id\": \"{{ $json.id }}\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1152,
+        528
+      ],
+      "id": "54bc53a0-d46d-4162-88dc-ae891e30eae2",
+      "name": "Open AI Prompt EndPoint"
+    },
+    {
+      "parameters": {
+        "jsCode": "const chatResponse = $input.first().json;\n\n// Obtenemos el contenido HTML\nconst emailJSON = chatResponse.choices[0].message.content;\n\n// Obtenemos tokens\nconst usage = chatResponse.usage;\nconst promptTokens = usage.prompt_tokens;\nconst completionTokens = usage.completion_tokens;\nconst totalTokens = usage.total_tokens;\n\n// Precios por millón de tokens (USD) para GPT-5-nano\nconst pricePerMillionPromptTokensUSD = 0.050;   // input tokens\nconst pricePerMillionCompletionTokensUSD = 0.400; // output tokens\nconst usdToEur = 0.86;\n\n// Calculamos coste en USD\nconst costUSD = (promptTokens / 1_000_000) * pricePerMillionPromptTokensUSD +\n                (completionTokens / 1_000_000) * pricePerMillionCompletionTokensUSD;\n\n// Convertimos a EUR\nconst costEUR = (costUSD * usdToEur).toFixed(4); // 4 decimales para precisión\n\n// Creamos resumen en HTML con tokens y coste\nconst tokenSummary = `\n  <hr>\n  <p><strong>Token Usage & Estimated Cost:</strong></p>\n  <ul>\n    <li>Prompt tokens: ${promptTokens}</li>\n    <li>Completion tokens: ${completionTokens}</li>\n    <li>Total tokens: ${totalTokens}</li>\n    <li>Estimated cost: €${costEUR}</li>\n  </ul>\n`;\n\n// Insertamos resumen antes de </body>\nconst finalEmailJSON = emailJSON + tokenSummary;\n\n// Retornamos\nreturn [\n  {\n    json: {\n      json: finalEmailJSON,\n      subject: \"Invoice with Token Usage & Cost\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1728,
+        -576
+      ],
+      "id": "dd56db49-38c2-48d5-8513-dbfe283f5eaf",
+      "name": "JavaScript add Costs to Email EndPoint"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.choices[0].message.content }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1376,
+        528
+      ],
+      "id": "15caf476-5e45-4c89-9ef5-62f0568c7afd",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "b9d03b41-af6f-4ab2-87ee-e22d2c5232d0",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        480,
+        528
+      ],
+      "id": "209ed5dc-e696-46e8-8674-dbbe7cd794bd",
+      "name": "Webhook Invoices",
+      "webhookId": "b9d03b41-af6f-4ab2-87ee-e22d2c5232d0",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "JVMhirb7kOrndkIW",
+          "name": "Bearer auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\n\nfor (const item of items) {\n  if (item.binary) {\n    for (const key of Object.keys(item.binary)) {\n      const file = item.binary[key];\n      file.fileName = 'invoice.'+file.fileExtension;\n    }\n  }\n\n  results.push({\n    json: {},\n    binary: item.binary || {}\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        528
+      ],
+      "id": "d9c255c9-54fd-4072-a637-c4cf6017d70b",
+      "name": "JavaScript prepare fileName Invoice"
+    }
+  ],
+  "connections": {
+    "Email Trigger (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "JavaScript Prepare Body and Attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Send email no",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        []
+      ]
+    },
+    "PDFco Api": {
+      "main": [
+        []
+      ]
+    },
+    "Open AI File Processing": {
+      "main": [
+        [
+          {
+            "node": "Open AI Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open AI Prompt": {
+      "main": [
+        [
+          {
+            "node": "JavaScript add Costs to Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JavaScript Prepare Body and Attachment": {
+      "main": [
+        [
+          {
+            "node": "Open AI File Processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JavaScript add Costs to Email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open AI File Processing EndPoint": {
+      "main": [
+        [
+          {
+            "node": "Open AI Prompt EndPoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open AI Prompt EndPoint": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JavaScript add Costs to Email EndPoint": {
+      "main": [
+        []
+      ]
+    },
+    "Webhook Invoices": {
+      "main": [
+        [
+          {
+            "node": "JavaScript prepare fileName Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JavaScript prepare fileName Invoice": {
+      "main": [
+        [
+          {
+            "node": "Open AI File Processing EndPoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": {
+    "node:Email Trigger (IMAP)": {
+      "lastMessageUid": 35
+    }
+  },
+  "pinData": {},
+  "triggerCount": 2,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
